@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Configuración de log para la demo del Caso 2 (Log4Shell).
+  Solo imprime a consola en nivel INFO. No desactiva los "lookups" de
+  log4j 2.14.1 a propósito: ese comportamiento por defecto es justamente
+  lo que hace a esta versión vulnerable, y es lo que la demo ilustra.
+-->
+<Configuration status="WARN">
+    <Appenders>
+        <Console name="Consola" target="SYSTEM_OUT">
+            <PatternLayout pattern="%d{HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n"/>
+        </Console>
+    </Appenders>
+    <Loggers>
+        <Logger name="co.pragma.talk" level="info" additivity="false">
+            <AppenderRef ref="Consola"/>
+        </Logger>
+        <Root level="warn">
+            <AppenderRef ref="Consola"/>
+        </Root>
+    </Loggers>
+</Configuration>

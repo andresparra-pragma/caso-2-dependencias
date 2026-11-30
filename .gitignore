@@ -4,3 +4,9 @@ target/
 *.iml
 .vscode/
 .DS_Store
+
+# Listener del atacante: solo local para la demo, no se versiona
+attacker-listener.py
+
+# Residuo del maven-shade-plugin (ya no se usa)
+dependency-reduced-pom.xml

@@ -12,7 +12,8 @@
     <description>
         Demo PragmaTalk: un proyecto sin código propio malo, pero con dependencias vulnerables.
         OWASP Dependency-Check las detecta y el CI Gate falla el build con CVSS &gt;= 7.
-        ⚠ Proyecto SOLO para escaneo: no tiene código que ejecute estas librerías. No usar estas versiones.
+        Incluye además un endpoint de demo DELIBERADAMENTE VULNERABLE (co.pragma.talk.VulnerableLogEndpoint)
+        que ejercita log4j 2.14.1 para ilustrar Log4Shell. ⚠ Solo para la demo educativa; no usar estas versiones.
     </description>
 
     <properties>
@@ -28,6 +29,7 @@
         <!-- CI Gate: CVSS a partir del cual el build falla (se puede cambiar con -DfailBuildOnCVSS=N) -->
         <failBuildOnCVSS>7</failBuildOnCVSS>
         <dependency-check.version>13.0.0</dependency-check.version>
+        <exec-maven-plugin.version>3.1.0</exec-maven-plugin.version>
     </properties>
 
     <dependencies>
@@ -63,6 +65,55 @@
                     <!-- OSS Index ahora exige cuenta; usamos solo la NVD -->
                     <ossIndexAnalyzerEnabled>false</ossIndexAnalyzerEnabled>
                 </configuration>
+            </plugin>
+
+            <!-- Corre el endpoint de demo:  .\mvnw.cmd -q compile exec:java
+                 ⚠ Endpoint DELIBERADAMENTE VULNERABLE (Log4Shell). Solo para la demo. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec-maven-plugin.version}</version>
+                <configuration>
+                    <mainClass>co.pragma.talk.VulnerableLogEndpoint</mainClass>
+                </configuration>
+            </plugin>
+
+            <!-- Jar FINO con Main-Class y Class-Path hacia lib/.
+                 NO usamos un uber-jar (shade) a propósito: al fusionar todo en un
+                 solo jar se rompe el registro de plugins de log4j (Log4j2Plugins.dat)
+                 y los "lookups" ${jndi:...} dejan de funcionar. Con las dependencias
+                 como jars separados en lib/, cada Log4j2Plugins.dat se conserva. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>co.pragma.talk.VulnerableLogEndpoint</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+
+            <!-- Copia las dependencias de runtime a target/lib para el contenedor. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-deps</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                            <includeScope>runtime</includeScope>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
