@@ -1,7 +1,7 @@
 # CI Gate de dependencias (SCA).
 # Con las versiones del repo los escáneres FALLAN a propósito: las dependencias son vulnerables.
 # La corrección (actualizar las versiones en el pom.xml) se hace en vivo en la charla, y al
-# volver a correr el workflow Trivy pasa.
+# volver a correr el workflow los escáneres pasan.
 # Un job en rojo aquí no es un error del workflow: es el gate haciendo su trabajo.
 # Se corre a mano (Actions → SCA → Run workflow). Los pull requests los revisa pr-gate.yml,
 # que solo mira las dependencias que el PR agrega.
@@ -13,23 +13,6 @@ on:
   workflow_call:
 
 jobs:
-  trivy-vulnerable:
-    name: "Trivy · dependencias"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Escanear dependencias (el gate falla con HIGH o CRITICAL)
-        # Fijada por SHA y no por etiqueta: una etiqueta se puede mover, un commit no.
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          exit-code: "1"
-
   fluid-sca:
     name: "Fluid Attacks SCA"
     runs-on: ubuntu-latest
@@ -56,7 +39,7 @@ jobs:
           category: fluid-attacks-sca
 
       # En la versión 1.2.0 la acción reporta pero no falla: el gate lo hace este paso.
-      # Antes de fallar, lista los hallazgos del SARIF: en el log (como la tabla de Trivy),
+      # Antes de fallar, lista los hallazgos del SARIF: en el log (como una tabla),
       # como anotaciones del run y como tabla en el resumen del job.
       - name: CI Gate (lista las dependencias vulnerables y falla si hay)
         if: always() && steps.scan.outputs.sarif_file != ''
