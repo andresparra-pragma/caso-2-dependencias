@@ -1,6 +1,7 @@
-# CI Gate de dependencias (SCA): el antes y el después.
-#  - "versiones del repo"   → FALLA a propósito: las dependencias declaradas son vulnerables.
-#  - "versiones corregidas" → PASA: mismo proyecto con las versiones actualizadas.
+# CI Gate de dependencias (SCA).
+# Con las versiones del repo los escáneres FALLAN a propósito: las dependencias son vulnerables.
+# La corrección (actualizar las versiones en el pom.xml) se hace en vivo en la charla, y al
+# volver a correr el workflow Trivy pasa.
 # Un job en rojo aquí no es un error del workflow: es el gate haciendo su trabajo.
 # Se corre a mano (Actions → SCA → Run workflow). Los pull requests los revisa pr-gate.yml,
 # que solo mira las dependencias que el PR agrega.
@@ -11,7 +12,7 @@ on:
 
 jobs:
   trivy-vulnerable:
-    name: "Trivy · versiones del repo (debe fallar ❌)"
+    name: "Trivy · dependencias"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,32 +28,12 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: "1"
 
-  trivy-corregido:
-    name: "Trivy · versiones corregidas (debe pasar ✅)"
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Aplicar la corrección (las mismas versiones del perfil "corregido")
-        run: |
-          sed -i 's#<log4j.version>2.14.1#<log4j.version>2.26.1#; s#<spring-data-jpa.version>3.1.11#<spring-data-jpa.version>3.5.13#' pom.xml
-          grep -E "<(log4j|spring-data-jpa).version>" pom.xml | head -2
-
-      - name: Escanear dependencias (el gate pasa sin HIGH ni CRITICAL)
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          version: v0.76.2
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln
-          severity: HIGH,CRITICAL
-          exit-code: "1"
-
   fluid-sca:
     name: "Fluid Attacks SCA · versiones del repo (debe fallar ❌)"
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read            # upload-sarif lo necesita para leer el run
       security-events: write   # para publicar los hallazgos en la pestaña Security
     steps:
       - uses: actions/checkout@v4
@@ -73,11 +54,58 @@ jobs:
           category: fluid-attacks-sca
 
       # En la versión 1.2.0 la acción reporta pero no falla: el gate lo hace este paso.
-      - name: CI Gate (falla si hay dependencias vulnerables)
-        if: steps.scan.outputs.vulnerabilities_found == 'true'
+      # Antes de fallar, lista los hallazgos del SARIF: en el log (como la tabla de Trivy),
+      # como anotaciones del run y como tabla en el resumen del job.
+      - name: CI Gate (lista las dependencias vulnerables y falla si hay)
+        if: always() && steps.scan.outputs.sarif_file != ''
+        env:
+          SARIF: ${{ steps.scan.outputs.sarif_file }}
+          FOUND: ${{ steps.scan.outputs.vulnerabilities_found }}
         run: |
-          echo "::error::Fluid Attacks encontró dependencias vulnerables. Detalle en la pestaña Security (Code scanning)."
-          exit 1
+          # Una fila por hallazgo: regla | severidad | archivo:línea | descripción
+          jq -r '
+            .runs[] | (.tool.driver.rules // []) as $rules | .results[]? |
+            . as $r |
+            ([$rules[] | select(.id == $r.ruleId)][0]) as $rule |
+            [
+              ($r.ruleId // "-"),
+              ($rule.properties["security-severity"] // $r.level // "-" | tostring),
+              (($r.locations[0].physicalLocation.artifactLocation.uri // "-")
+                + ":" + ($r.locations[0].physicalLocation.region.startLine // 1 | tostring)),
+              (($r.message.text // $rule.shortDescription.text // "-") | gsub("[\r\n|]+"; " ") | .[0:220])
+            ] | @tsv' "$SARIF" > hallazgos.tsv
+
+          total=$(wc -l < hallazgos.tsv)
+          echo "Fluid Attacks: $total hallazgo(s)"
+          echo
+          printf '%-28s %-9s %-22s %s\n' "REGLA / CVE" "SEVERIDAD" "ARCHIVO" "DETALLE"
+          printf '%.0s-' {1..110}; echo
+          while IFS=$'\t' read -r regla sev loc msg; do
+            printf '%-28s %-9s %-22s %s\n' "$regla" "$sev" "$loc" "$msg"
+            # Anotación visible en el resumen del run, apuntando al archivo (pom.xml)
+            echo "::error file=${loc%%:*},line=${loc##*:},title=${regla}::${msg}"
+          done < hallazgos.tsv
+
+          {
+            echo "### Fluid Attacks SCA: $total dependencia(s) vulnerable(s)"
+            echo
+            echo "| Regla / CVE | Severidad | Archivo | Detalle |"
+            echo "|---|---|---|---|"
+            while IFS=$'\t' read -r regla sev loc msg; do
+              echo "| $regla | $sev | \`$loc\` | $msg |"
+            done < hallazgos.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Si el SARIF trae un formato que no reconocemos, que al menos se vea crudo
+          if [ "$total" -eq 0 ] && [ "$FOUND" = "true" ]; then
+            echo "No se pudieron leer los hallazgos del SARIF; contenido crudo:"
+            cat "$SARIF"
+          fi
+
+          if [ "$FOUND" = "true" ]; then
+            echo "::error::Fluid Attacks encontró dependencias vulnerables (detalle arriba y en el resumen del job)."
+            exit 1
+          fi
 
   dependency-check:
     name: OWASP Dependency-Check (CVSS >= 7)
