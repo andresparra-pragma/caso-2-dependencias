@@ -73,9 +73,17 @@ Que estos pasos salgan en rojo es buena señal: significa que el control funcion
 
 Un detalle sobre Fluid Attacks: en la versión usada aquí (1.2.0), la herramienta avisa que encontró vulnerabilidades, pero no hace fallar el paso por sí sola. Por eso el flujo tiene un paso extra que revisa el resultado y falla si hubo hallazgos.
 
+### Despliegue a dev (se corre solo)
+
+Está en [`.github/workflows/deploy-dev.yml`](.github/workflows/deploy-dev.yml). Cada vez que algo llega a la rama `dev` (por ejemplo, al unir un pull request), corre la revisión completa de arriba. Solo si todos los escáneres pasan, simula un despliegue: construye la imagen del contenedor, la levanta y le hace una prueba rápida.
+
+Con las versiones vulnerables los escáneres fallan y el job "Desplegar en dev" queda sin correr: lo vulnerable no llega al ambiente. Después de actualizar las versiones en el `pom.xml` y unirlo a `dev`, el despliegue pasa y aparece en la sección **Deployments** del repositorio.
+
+Para que el despliegue pueda pasar, Dependency-Check necesita el secreto `NVD_API_KEY` (ver arriba).
+
 ### Revisión de cada pull request
 
-Está en [`.github/workflows/pr-gate.yml`](.github/workflows/pr-gate.yml) y usa Dependency Review, de GitHub. Corre sola en cada pull request y revisa solo las librerías que ese cambio agrega o modifica. Si alguna tiene una vulnerabilidad alta o crítica, la revisión falla y deja un comentario en el pull request explicando cuál es.
+Está en [`.github/workflows/pr-gate.yml`](.github/workflows/pr-gate.yml) y usa Dependency Review, de GitHub. Corre sola en cada pull request hacia `main` o `dev` y revisa solo las librerías que ese cambio agrega o modifica. Si alguna tiene una vulnerabilidad alta o crítica, la revisión falla y deja un comentario en el pull request explicando cuál es.
 
 Que revise solo lo nuevo es clave. Este repositorio ya tiene Log4Shell en la rama principal; si la revisión mirara todo, fallaría en cualquier cambio y la gente aprendería a ignorarla. Así, cada cambio responde solo por lo que agrega.
 

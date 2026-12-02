@@ -1,0 +1,77 @@
+# Despliegue SIMULADO al ambiente dev.
+# Cada vez que algo llega a la rama dev (un merge de un pull request o un push), corre
+# todos los escáneres de dependencias de sca.yml. Solo si TODOS pasan, se "despliega":
+# se construye la imagen, se levanta y se le hace una prueba de humo.
+# Con las versiones vulnerables los escáneres fallan y el despliegue queda bloqueado
+# (sale "skipped"). Después de actualizar las versiones en el pom.xml, el despliegue pasa.
+name: Deploy dev
+
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+# Un solo despliegue a la vez en dev; si llega otro merge, el anterior se cancela.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+jobs:
+  escaneo:
+    name: Escaneo de dependencias
+    uses: ./.github/workflows/sca.yml
+    # El llamado no puede tener más permisos que los que le da quien lo llama.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    # Para que Dependency-Check reciba NVD_API_KEY
+    secrets: inherit
+
+  desplegar:
+    name: Desplegar en dev (simulado)
+    needs: escaneo          # si algún escáner falla, este job no corre
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Aparece en la sección "Deployments" del repositorio
+    environment:
+      name: dev
+      url: http://127.0.0.1:8083/buscar?q=hola
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t caso2-app:${{ github.sha }} -f Containerfile .
+
+      - name: Levantar la aplicación
+        run: |
+          docker run -d --name app -p 127.0.0.1:8083:8083 caso2-app:${{ github.sha }}
+          # Espera a que responda (máximo 30 s)
+          for i in $(seq 1 30); do
+            curl -sf "http://127.0.0.1:8083/buscar?q=ping" >/dev/null && break
+            sleep 1
+          done
+
+      - name: Prueba de humo
+        run: |
+          respuesta=$(curl -sf "http://127.0.0.1:8083/buscar?q=hola")
+          echo "$respuesta"
+          echo "$respuesta" | grep -q "Buscaste: hola"
+          docker logs app
+
+      - name: Resumen del despliegue
+        if: always()
+        run: |
+          version=$(docker logs app 2>&1 | grep -o 'log4j-core [0-9.]*' | head -1)
+          {
+            echo "### Despliegue en dev (simulado)"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Imagen | \`caso2-app:${GITHUB_SHA::7}\` |"
+            echo "| Librería | ${version:-desconocida} |"
+            echo "| Escaneo de dependencias | ✅ sin vulnerabilidades altas ni críticas |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker rm -f app >/dev/null 2>&1 || true

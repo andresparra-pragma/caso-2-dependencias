@@ -9,6 +9,8 @@ name: SCA
 
 on:
   workflow_dispatch:
+  # También lo llama deploy-dev.yml antes de desplegar (ver ese archivo).
+  workflow_call:
 
 jobs:
   trivy-vulnerable:
@@ -29,7 +31,7 @@ jobs:
           exit-code: "1"
 
   fluid-sca:
-    name: "Fluid Attacks SCA · versiones del repo (debe fallar ❌)"
+    name: "Fluid Attacks SCA"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -110,7 +112,6 @@ jobs:
   dependency-check:
     name: OWASP Dependency-Check (CVSS >= 7)
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 
