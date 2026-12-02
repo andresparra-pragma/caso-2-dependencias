@@ -63,13 +63,12 @@ Lo útil no es correr estas herramientas a mano un día, sino que corran solas e
 
 ### Revisión completa (se corre a mano)
 
-Está en [`.github/workflows/sca.yml`](.github/workflows/sca.yml). Se lanza desde **Actions**, en "SCA", con el botón **Run workflow**. Tiene tres pasos:
+Está en [`.github/workflows/sca.yml`](.github/workflows/sca.yml). Se lanza desde **Actions**, en "SCA", con el botón **Run workflow**. Tiene dos pasos:
 
-1. **Trivy.** Falla, porque las librerías tienen vulnerabilidades. Después de actualizar las versiones en el `pom.xml` (paso 3) y volver a correr el flujo, pasa: ese es el antes y el después.
-2. **Fluid Attacks.** Usa la herramienta gratuita de [Fluid Attacks](https://github.com/fluidattacks/sca-action), que no pide cuenta. Falla y publica lo que encontró en la pestaña **Security**, en "Code scanning".
-3. **OWASP Dependency-Check.** Falla. Para que funcione hay que guardar la clave de la NVD como secreto del repositorio, con el nombre `NVD_API_KEY` (Settings, luego Secrets and variables, luego Actions).
+1. **Fluid Attacks.** Usa la herramienta gratuita de [Fluid Attacks](https://github.com/fluidattacks/sca-action), que no pide cuenta. Falla y publica lo que encontró en la pestaña **Security**, en "Code scanning".
+2. **OWASP Dependency-Check.** Falla. Para que funcione hay que guardar la clave de la NVD como secreto del repositorio, con el nombre `NVD_API_KEY` (Settings, luego Secrets and variables, luego Actions).
 
-Que estos pasos salgan en rojo es buena señal: significa que el control funciona.
+Que estos pasos salgan en rojo es buena señal: significa que el control funciona. Después de actualizar las versiones en el `pom.xml` (paso 3) y volver a correr el flujo, pasan: ese es el antes y el después.
 
 Un detalle sobre Fluid Attacks: en la versión usada aquí (1.2.0), la herramienta avisa que encontró vulnerabilidades, pero no hace fallar el paso por sí sola. Por eso el flujo tiene un paso extra que revisa el resultado y falla si hubo hallazgos.
 
