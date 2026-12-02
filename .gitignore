@@ -10,3 +10,6 @@ attacker-listener.py
 
 # Residuo del maven-shade-plugin (ya no se usa)
 dependency-reduced-pom.xml
+
+# Guiones/notas locales de la charla (incluyen el ataque): no se versionan
+*.LOCAL.md
