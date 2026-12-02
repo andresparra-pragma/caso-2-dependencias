@@ -22,9 +22,9 @@
 
         <!-- Versiones VULNERABLES a propósito (ver perfil "corregido" más abajo) -->
         <!-- log4j-core 2.14.1: Log4Shell, CVE-2021-44228, CVSS 10.0 -->
-        <log4j.version>2.26.1</log4j.version>
+        <log4j.version>2.14.1</log4j.version>
         <!-- spring-data-jpa 3.1.11: el ejemplo de mvnrepository de la charla (CVE heredados de transitivas) -->
-        <spring-data-jpa.version>3.5.13</spring-data-jpa.version>
+        <spring-data-jpa.version>3.1.11</spring-data-jpa.version>
 
         <!-- CI Gate: CVSS a partir del cual el build falla (se puede cambiar con -DfailBuildOnCVSS=N) -->
         <failBuildOnCVSS>7</failBuildOnCVSS>
