@@ -6,12 +6,9 @@ Este proyecto es una de las demos de la charla "Tu código tiene vulnerabilidade
 
 ## Qué hay en este proyecto
 
-No tiene código propio con errores. Solo usa dos librerías:
+No tiene código propio con errores. Solo usa una librería:
 
 - **log4j-core 2.14.1.** Tiene Log4Shell (CVE-2021-44228), una de las vulnerabilidades más graves de los últimos años: puntaje 10 sobre 10.
-- **spring-data-jpa 3.1.11.** Por sí sola no es el problema. Pero trae otra librería, spring-core 6.0.19, que sí tiene una vulnerabilidad (CVE-2025-41249).
-
-Ese segundo caso es importante. Las librerías que usas traen otras librerías, que a su vez traen otras. A esas se les llama dependencias transitivas. Nadie escribió "spring-core 6.0.19" en este proyecto, y aun así está ahí.
 
 Un CVE es el número con el que se identifica públicamente una vulnerabilidad conocida. El puntaje (CVSS) va de 0 a 10: desde 7 se considera alta y desde 9, crítica.
 
@@ -33,7 +30,7 @@ Hay herramientas que revisan cada librería contra bases de datos públicas de v
 trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 .
 ```
 
-Encuentra 4 vulnerabilidades altas o críticas, entre ellas Log4Shell en log4j-core y la de spring-core. El comando termina con código 1. Para un pipeline, eso significa "detente": el paso falla y el cambio no avanza.
+Encuentra 3 vulnerabilidades en log4j-core (2 críticas y 1 alta), entre ellas Log4Shell. El comando termina con código 1. Para un pipeline, eso significa "detente": el paso falla y el cambio no avanza.
 
 **Con OWASP Dependency-Check:**
 
@@ -47,15 +44,15 @@ El proyecto está configurado para fallar si encuentra algo con puntaje 7 o más
 
 ## Paso 3: corregir
 
-La solución casi siempre es la misma: actualizar a una versión sin el problema. El proyecto trae un perfil llamado `corregido` con log4j-core 2.26.1 y spring-data-jpa 3.5.13:
+La solución casi siempre es la misma: actualizar a una versión sin el problema. El proyecto trae un perfil llamado `corregido` con log4j-core 2.26.1:
 
 ```bash
 ./mvnw -Pcorregido dependency-check:check -DnvdApiKey=TU_KEY
 ```
 
-Con esas versiones no aparece ninguna vulnerabilidad alta ni crítica. Al actualizar spring-data-jpa también llega una versión nueva de spring-core, y por eso desaparece la vulnerabilidad indirecta.
+Con esa versión no aparece ninguna vulnerabilidad alta ni crítica.
 
-Trivy no lee los perfiles de Maven. Para ver la corrección con Trivy, cambia `log4j.version` y `spring-data-jpa.version` en la sección `<properties>` del `pom.xml`.
+Trivy no lee los perfiles de Maven. Para ver la corrección con Trivy, cambia `log4j.version` en la sección `<properties>` del `pom.xml`.
 
 ## En GitHub: revisiones automáticas
 
