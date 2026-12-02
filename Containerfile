@@ -7,11 +7,13 @@
 # ---- Etapa 1: compilar el jar ejecutable (con log4j 2.14.1 dentro) ----
 FROM docker.io/library/maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /app
+# Opcional: --build-arg MVN_ARGS=-Pcorregido construye la versión corregida
+ARG MVN_ARGS=""
 # El pom primero, para cachear la descarga de dependencias
 COPY pom.xml .
-RUN mvn -q -DskipTests dependency:go-offline || true
+RUN mvn -q -DskipTests $MVN_ARGS dependency:go-offline || true
 COPY src ./src
-RUN mvn -q -DskipTests package
+RUN mvn -q -DskipTests $MVN_ARGS package
 
 # ---- Etapa 2: imagen de ejecución, solo el JRE ----
 FROM docker.io/library/eclipse-temurin:17-jre-jammy

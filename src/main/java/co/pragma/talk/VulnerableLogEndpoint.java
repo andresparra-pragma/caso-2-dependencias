@@ -35,6 +35,11 @@ public final class VulnerableLogEndpoint {
 
     private static final Logger LOG = LogManager.getLogger(VulnerableLogEndpoint.class);
 
+    /** Versión de log4j-core realmente cargada (del manifest del jar), para ver el antes y el después. */
+    private static final String LOG4J_VERSION = java.util.Optional
+            .ofNullable(org.apache.logging.log4j.core.LoggerContext.class.getPackage().getImplementationVersion())
+            .orElse("desconocida");
+
     private VulnerableLogEndpoint() {
     }
 
@@ -51,7 +56,7 @@ public final class VulnerableLogEndpoint {
 
         LOG.info("Endpoint de demo Log4Shell escuchando en {}:{} (ruta /buscar?q=hola)", bindAddr, port);
         System.out.println();
-        System.out.println("  Caso 2 - endpoint VULNERABLE (log4j-core 2.14.1) escuchando en:");
+        System.out.println("  Caso 2 - endpoint de demo con log4j-core " + LOG4J_VERSION + " escuchando en:");
         System.out.println("     " + bindAddr + ":" + port + "  ->  /buscar?q=hola");
         System.out.println();
         System.out.println("  Prueba inofensiva (sin payload):");
@@ -83,7 +88,7 @@ public final class VulnerableLogEndpoint {
         // -----------------------------------------------------------------
 
         String body = "Buscaste: " + escapeHtml(query) + "\n"
-                + "(Revisa la consola: tu texto se registró con log4j 2.14.1)\n";
+                + "(Revisa la consola: tu texto se registró con log4j " + LOG4J_VERSION + ")\n";
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
 
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
